@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lista de Tarefas</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Lista de Tarefas</h1>
+        
+        <div class="add-task">
+            <input type="text" id="taskInput" placeholder="Digite uma nova tarefa...">
+            <button onclick="addTask()">Adicionar</button>
+        </div>
+
+        <div id="taskList" class="task-list">
+            <!-- Tarefas serão carregadas aqui -->
+        </div>
+
+        <div class="stats">
+            <span id="totalTasks">Total: 0</span>
+            <span id="completedTasks">Concluídas: 0</span>
+            <span id="pendingTasks">Pendentes: 0</span>
+        </div>
+    </div>
+
+    <script>
+        // Carregar tarefas ao iniciar
+        document.addEventListener('DOMContentLoaded', loadTasks);
+
+        // Função para carregar tarefas
+        async function loadTasks() {
+            try {
+                const response = await fetch('/api/tasks');
+                const tasks = await response.json();
+                renderTasks(tasks);
+                updateStats(tasks);
+            } catch (error) {
+                console.error('Erro ao carregar tarefas:', error);
+            }
+        }
+
+        // Função para renderizar tarefas
+        function renderTasks(tasks) {
+            const taskList = document.getElementById('taskList');
+            taskList.innerHTML = '';
+
+            tasks.forEach(task => {
+                const taskElement = document.createElement('div');
+                taskElement.className = `task ${task.status}`;
+                taskElement.innerHTML = `
+                    <span class="task-description">${task.description}</span>
+                    <div class="task-actions">
+                        <button onclick="toggleTask(${task.id})" class="toggle-btn">
+                            ${task.status === 'concluída' ? '↩️' : '✅'}
+                        </button>
+                        <button onclick="removeTask(${task.id})" class="delete-btn">❌</button>
+                    </div>
+                `;
+                taskList.appendChild(taskElement);
+            });
+        }
+
+        // Função para atualizar estatísticas
+        function updateStats(tasks) {
+            const total = tasks.length;
+            const completed = tasks.filter(task => task.status === 'concluída').length;
+            const pending = total - completed;
+
+            document.getElementById('totalTasks').textContent = `Total: ${total}`;
+            document.getElementById('completedTasks').textContent = `Concluídas: ${completed}`;
+            document.getElementById('pendingTasks').textContent = `Pendentes: ${pending}`;
+        }
+
+        // Função para adicionar tarefa
+        async function addTask() {
+            const input = document.getElementById('taskInput');
+            const description = input.value.trim();
+
+            if (!description) {
+                alert('Por favor, digite uma descrição para a tarefa!');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/tasks', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ description })
+                });
+
+                if (response.ok) {
+                    input.value = '';
+                    loadTasks();
+                } else {
+                    alert('Erro ao adicionar tarefa!');
+                }
+            } catch (error) {
+                console.error('Erro:', error);
+                alert('Erro ao adicionar tarefa!');
+            }
+        }
+
+        // Função para remover tarefa
+        async function removeTask(id) {
+            if (!confirm('Tem certeza que deseja remover esta tarefa?')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/tasks/${id}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    loadTasks();
+                } else {
+                    alert('Erro ao remover tarefa!');
+                }
+            } catch (error) {
+                console.error('Erro:', error);
+                alert('Erro ao remover tarefa!');
+            }
+        }
+
+        // Função para alternar status da tarefa
+        async function toggleTask(id) {
+            try {
+                // Primeiro busca a tarefa para saber o status atual
+                const taskResponse = await fetch(`/api/tasks`);
+                const tasks = await taskResponse.json();
+                const task = tasks.find(t => t.id === id);
+                
+                if (!task) return;
+
+                const newStatus = task.status === 'concluída' ? 'pendente' : 'concluída';
+
+                const response = await fetch(`/api/tasks/${id}/status`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ status: newStatus })
+                });
+
+                if (response.ok) {
+                    loadTasks();
+                } else {
+                    alert('Erro ao atualizar tarefa!');
+                }
+            } catch (error) {
+                console.error('Erro:', error);
+                alert('Erro ao atualizar tarefa!');
+            }
+        }
+
+        // Permitir adicionar tarefa pressionando Enter
+        document.getElementById('taskInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                addTask();
+            }
+        });
+    </script>
+</body>
+</html>
